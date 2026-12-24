@@ -24,8 +24,16 @@ class DaftarPengirimanPage extends StatefulWidget {
 class _DaftarPengirimanPageState extends State<DaftarPengirimanPage> {
   List<Pengiriman> _daftar = [];
   String _filterStatus = 'Semua';
+  String _kataKunci = '';
+  final _cariC = TextEditingController();
   bool _sedangMemuat = true;
   String? _pesanError;
+
+  @override
+  void dispose() {
+    _cariC.dispose();
+    super.dispose();
+  }
 
   PengirimanRepository get _repo =>
       widget.repository ?? PengirimanRepository.instance;
@@ -60,9 +68,19 @@ class _DaftarPengirimanPageState extends State<DaftarPengirimanPage> {
     }
   }
 
-  List<Pengiriman> get _hasilSaring => _filterStatus == 'Semua'
-      ? _daftar
-      : _daftar.where((p) => p.status == _filterStatus).toList();
+  List<Pengiriman> get _hasilSaring {
+    final q = _kataKunci.trim().toLowerCase();
+    return _daftar.where((p) {
+      final cocokStatus =
+          _filterStatus == 'Semua' || p.status == _filterStatus;
+      if (!cocokStatus) return false;
+      if (q.isEmpty) return true;
+      final cocokResi = p.resi.toLowerCase().contains(q);
+      final cocokBarang = p.barang.nama.toLowerCase().contains(q);
+      final cocokPenerima = p.pelanggan?.nama.toLowerCase().contains(q) ?? false;
+      return cocokResi || cocokBarang || cocokPenerima;
+    }).toList();
+  }
 
   Future<void> _bukaFormulir() async {
     final hasil = await Navigator.push<Pengiriman>(
@@ -206,6 +224,33 @@ class _DaftarPengirimanPageState extends State<DaftarPengirimanPage> {
       ),
       body: Column(
         children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+            child: TextField(
+              controller: _cariC,
+              onChanged: (v) => setState(() => _kataKunci = v),
+              decoration: InputDecoration(
+                hintText: 'Cari resi, nama barang, atau penerima...',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: _kataKunci.isNotEmpty
+                    ? IconButton(
+                        tooltip: 'Hapus pencarian',
+                        icon: const Icon(Icons.clear),
+                        onPressed: () {
+                          _cariC.clear();
+                          setState(() => _kataKunci = '');
+                        },
+                      )
+                    : null,
+                isDense: true,
+                filled: true,
+                fillColor: skema.surfaceContainerLow,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+            ),
+          ),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
