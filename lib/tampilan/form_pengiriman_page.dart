@@ -1,13 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../data/data_contoh.dart';
+import '../data/pengiriman_repository.dart';
 import '../model/barang.dart';
 import '../model/pengiriman.dart';
 
 class FormPengirimanPage extends StatefulWidget {
-  final List<String> daftarResiAda;
+  final List<String>? daftarResiAda;
+  final PengirimanRepository? repository;
 
-  const FormPengirimanPage({super.key, this.daftarResiAda = const []});
+  const FormPengirimanPage({
+    super.key,
+    this.daftarResiAda,
+    this.repository,
+  });
 
   @override
   State<FormPengirimanPage> createState() => _FormPengirimanPageState();
@@ -22,6 +28,10 @@ class _FormPengirimanPageState extends State<FormPengirimanPage> {
   final _jumlahC = TextEditingController();
   String _kotaTujuan = 'Surabaya';
   DateTime _tanggalKirim = DateTime.now();
+  bool _sedangMenyimpan = false;
+
+  PengirimanRepository get _repo =>
+      widget.repository ?? PengirimanRepository.instance;
 
   @override
   void dispose() {
@@ -46,9 +56,8 @@ class _FormPengirimanPageState extends State<FormPengirimanPage> {
     if (!pola.hasMatch(resi)) {
       return 'Format resi harus SLG-TAHUN-NOMOR, contoh SLG-2026-0010';
     }
-    final listResi = widget.daftarResiAda.isNotEmpty
-        ? widget.daftarResiAda
-        : dataPengiriman.map((p) => p.resi).toList();
+    final listResi =
+        widget.daftarResiAda ?? dataPengiriman.map((p) => p.resi).toList();
     if (listResi.contains(resi)) {
       return 'Nomor resi sudah terdaftar, gunakan nomor lain';
     }
@@ -93,7 +102,7 @@ class _FormPengirimanPageState extends State<FormPengirimanPage> {
     if (hasil != null) setState(() => _tanggalKirim = hasil);
   }
 
-  void _simpan() {
+  Future<void> _simpan() async {
     final pesanTanggal = _validasiTanggal();
     if (!_formKey.currentState!.validate() || pesanTanggal != null) {
       if (pesanTanggal != null) {
@@ -104,24 +113,35 @@ class _FormPengirimanPageState extends State<FormPengirimanPage> {
       return;
     }
 
-    final berat = double.parse(_beratC.text.trim().replaceAll(',', '.'));
+    setState(() => _sedangMenyimpan = true);
+    try {
+      final berat = double.parse(_beratC.text.trim().replaceAll(',', '.'));
 
-    final pengiriman = Pengiriman(
-      resi: _resiC.text.trim().toUpperCase(),
-      asal: gudangBandung,
-      kotaTujuan: _kotaTujuan,
-      barang: Barang(
-        kode: 'B-${DateTime.now().millisecondsSinceEpoch % 10000}',
-        nama: _namaBarangC.text.trim(),
-        hargaSatuan: double.parse(_hargaC.text.trim()),
-        beratKg: berat,
-      ),
-      jumlah: int.parse(_jumlahC.text.trim()),
-      tanggalKirim: _tanggalKirim,
-      status: 'Menunggu Pickup',
-    );
+      final pengiriman = Pengiriman(
+        resi: _resiC.text.trim().toUpperCase(),
+        asal: gudangBandung,
+        kotaTujuan: _kotaTujuan,
+        barang: Barang(
+          kode: 'B-${DateTime.now().millisecondsSinceEpoch % 10000}',
+          nama: _namaBarangC.text.trim(),
+          hargaSatuan: double.parse(_hargaC.text.trim()),
+          beratKg: berat,
+        ),
+        jumlah: int.parse(_jumlahC.text.trim()),
+        tanggalKirim: _tanggalKirim,
+        status: 'Menunggu Pickup',
+      );
 
-    Navigator.pop(context, pengiriman);
+      await _repo.simpan(pengiriman);
+      if (!mounted) return;
+      Navigator.pop(context, pengiriman);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _sedangMenyimpan = false);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Gagal menyimpan pengiriman: $e')));
+    }
   }
 
   @override
@@ -250,10 +270,10 @@ class _FormPengirimanPageState extends State<FormPengirimanPage> {
                 ),
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),
-              onPressed: _simpan,
-              child: const Text(
-                'Simpan Pengiriman',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+              onPressed: _sedangMenyimpan ? null : _simpan,
+              child: Text(
+                _sedangMenyimpan ? 'Menyimpan...' : 'Simpan Pengiriman',
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
               ),
             ),
           ],

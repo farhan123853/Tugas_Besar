@@ -1,12 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../data/layanan_lokasi.dart';
+import '../data/pengiriman_repository.dart';
 import '../model/pengiriman.dart';
 
 class DetailPengirimanPage extends StatefulWidget {
   final Pengiriman pengiriman;
+  final PengirimanRepository? repository;
 
-  const DetailPengirimanPage({super.key, required this.pengiriman});
+  const DetailPengirimanPage({
+    super.key,
+    required this.pengiriman,
+    this.repository,
+  });
 
   @override
   State<DetailPengirimanPage> createState() => _DetailPengirimanPageState();
@@ -16,6 +22,24 @@ class _DetailPengirimanPageState extends State<DetailPengirimanPage> {
   final _layananLokasi = LayananLokasi();
   final _picker = ImagePicker();
   bool _sedangBacaLokasi = false;
+  bool _sedangMenyimpan = false;
+
+  PengirimanRepository get _repo =>
+      widget.repository ?? PengirimanRepository.instance;
+
+  static const _urutanStatus = [
+    'Draft',
+    'Menunggu Pickup',
+    'Dalam Perjalanan',
+    'Tiba di Kota Tujuan',
+    'Diterima',
+  ];
+
+  String? get _statusBerikutnya {
+    final idx = _urutanStatus.indexOf(widget.pengiriman.status);
+    if (idx < 0 || idx >= _urutanStatus.length - 2) return null;
+    return _urutanStatus[idx + 1];
+  }
 
   String _formatTanggalIndonesia(DateTime dt) {
     const namaBulan = [
@@ -124,17 +148,39 @@ class _DetailPengirimanPageState extends State<DetailPengirimanPage> {
     );
   }
 
+  Future<void> _majukanStatus(String statusBaru) async {
+    setState(() => _sedangMenyimpan = true);
+    try {
+      widget.pengiriman.ubahStatus(statusBaru);
+      await _repo.perbarui(widget.pengiriman);
+      if (!mounted) return;
+      setState(() {});
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Status diubah menjadi $statusBaru')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Gagal memperbarui status: $e')));
+    } finally {
+      if (mounted) {
+        setState(() => _sedangMenyimpan = false);
+      }
+    }
+  }
+
   Future<void> _tandaiDiterima() async {
     setState(() => _sedangBacaLokasi = true);
     try {
       final pos = await _layananLokasi.posisiSekarang();
+      widget.pengiriman.catatSerahTerima(
+        latitude: pos.latitude,
+        longitude: pos.longitude,
+      );
+      await _repo.perbarui(widget.pengiriman);
       if (!mounted) return;
-      setState(() {
-        widget.pengiriman.catatSerahTerima(
-          latitude: pos.latitude,
-          longitude: pos.longitude,
-        );
-      });
+      setState(() {});
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -169,11 +215,11 @@ class _DetailPengirimanPageState extends State<DetailPengirimanPage> {
       );
       if (file == null) return;
       final bytes = await file.readAsBytes();
+      widget.pengiriman.fotoBuktiBytes = bytes;
+      widget.pengiriman.namaFotoBukti = file.name;
+      await _repo.perbarui(widget.pengiriman);
       if (!mounted) return;
-      setState(() {
-        widget.pengiriman.fotoBuktiBytes = bytes;
-        widget.pengiriman.namaFotoBukti = file.name;
-      });
+      setState(() {});
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Foto bukti ${file.name} berhasil ditambahkan')),
       );
@@ -217,6 +263,8 @@ class _DetailPengirimanPageState extends State<DetailPengirimanPage> {
     );
 
     if (setuju == true && context.mounted) {
+      await _repo.hapus(widget.pengiriman.resi);
+      if (!context.mounted) return;
       Navigator.pop(context, 'HAPUS');
     }
   }
@@ -381,6 +429,34 @@ class _DetailPengirimanPageState extends State<DetailPengirimanPage> {
               ],
             ),
             const SizedBox(height: 24),
+            if (_statusBerikutnya != null) ...[
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.black,
+                    side: const BorderSide(color: Colors.black, width: 1.5),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                  onPressed: _sedangMenyimpan
+                      ? null
+                      : () => _majukanStatus(_statusBerikutnya!),
+                  icon: const Icon(Icons.local_shipping_outlined, size: 18),
+                  label: Text(
+                    'UBAH KE ${_statusBerikutnya!.toUpperCase()}',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
             if (pengiriman.status != 'Diterima') ...[
               SizedBox(
                 width: double.infinity,

@@ -212,6 +212,21 @@ void main() {
       expect(daftar.length, 3);
     });
 
+    test('isiDataAwalJikaKosong tidak mengisi ulang setelah semua pengiriman dihapus', () async {
+      await repo.isiDataAwalJikaKosong();
+      var daftar = await repo.ambilSemua();
+      expect(daftar.length, 3);
+
+      for (final item in daftar) {
+        await repo.hapus(item.resi);
+      }
+      expect(await repo.ambilSemua(), isEmpty);
+
+      await repo.isiDataAwalJikaKosong();
+      daftar = await repo.ambilSemua();
+      expect(daftar, isEmpty);
+    });
+
     test('simpan, ambilSemua, perbarui, dan hapus bekerja dengan benar', () async {
       final awal = Pengiriman(
         resi: 'SLG-2026-9001',

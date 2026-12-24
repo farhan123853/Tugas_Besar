@@ -15,6 +15,8 @@ class PengirimanRepository {
   Database? _db;
   Future<Database>? _membukaDb;
   final _store = stringMapStoreFactory.store('pengiriman');
+  final _metaStore = StoreRef<String, Object?>('pengiriman_meta');
+  static const _kunciDataAwalTerisi = 'data_awal_terisi';
 
   Future<Database> get _database async {
     if (_db != null) return _db!;
@@ -86,14 +88,22 @@ class PengirimanRepository {
     await _store.record(resi).delete(db);
   }
 
-  /// Mengisi 3 data contoh awal bila store pengiriman masih kosong.
+  /// Mengisi 3 data contoh awal hanya sekali saat pertama kali aplikasi dibuka.
   Future<void> isiDataAwalJikaKosong() async {
     final db = await _database;
+    final sudahTerisi =
+        await _metaStore.record(_kunciDataAwalTerisi).get(db) == true;
+    if (sudahTerisi) return;
+
     final jumlah = await _store.count(db);
-    if (jumlah > 0) return;
+    if (jumlah > 0) {
+      await _metaStore.record(_kunciDataAwalTerisi).put(db, true);
+      return;
+    }
 
     for (final item in dataPengiriman) {
       await _store.record(item.resi).put(db, item.toMap());
     }
+    await _metaStore.record(_kunciDataAwalTerisi).put(db, true);
   }
 }

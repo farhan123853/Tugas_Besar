@@ -1,22 +1,20 @@
 import 'package:flutter/material.dart';
-import '../data/data_contoh.dart';
+import '../data/pengiriman_repository.dart';
 import '../model/pengiriman.dart';
 import '../widget/kartu_pengiriman.dart';
 import 'detail_pengiriman_page.dart';
 import 'form_pengiriman_page.dart';
-import 'order_page.dart';
-import 'peta_armada_page.dart';
-import 'pindai_page.dart';
-import 'stok_page.dart';
 
 class DaftarPengirimanPage extends StatefulWidget {
   final bool modeGelap;
   final ValueChanged<bool>? onUbahModeGelap;
+  final PengirimanRepository? repository;
 
   const DaftarPengirimanPage({
     super.key,
     this.modeGelap = false,
     this.onUbahModeGelap,
+    this.repository,
   });
 
   @override
@@ -24,13 +22,42 @@ class DaftarPengirimanPage extends StatefulWidget {
 }
 
 class _DaftarPengirimanPageState extends State<DaftarPengirimanPage> {
-  late List<Pengiriman> _daftar;
+  List<Pengiriman> _daftar = [];
   String _filterStatus = 'Semua';
+  bool _sedangMemuat = true;
+  String? _pesanError;
+
+  PengirimanRepository get _repo =>
+      widget.repository ?? PengirimanRepository.instance;
 
   @override
   void initState() {
     super.initState();
-    _daftar = List<Pengiriman>.from(dataPengiriman);
+    _muatData(isiAwal: true);
+  }
+
+  Future<void> _muatData({bool isiAwal = false}) async {
+    setState(() {
+      _sedangMemuat = true;
+      _pesanError = null;
+    });
+    try {
+      if (isiAwal) {
+        await _repo.isiDataAwalJikaKosong();
+      }
+      final hasil = await _repo.ambilSemua();
+      if (!mounted) return;
+      setState(() {
+        _daftar = hasil;
+        _sedangMemuat = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _pesanError = 'Gagal memuat data pengiriman: $e';
+        _sedangMemuat = false;
+      });
+    }
   }
 
   List<Pengiriman> get _hasilSaring => _filterStatus == 'Semua'
@@ -43,12 +70,13 @@ class _DaftarPengirimanPageState extends State<DaftarPengirimanPage> {
       MaterialPageRoute(
         builder: (_) => FormPengirimanPage(
           daftarResiAda: _daftar.map((p) => p.resi).toList(),
+          repository: _repo,
         ),
       ),
     );
 
     if (hasil != null) {
-      setState(() => _daftar.insert(0, hasil));
+      await _muatData();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -58,9 +86,105 @@ class _DaftarPengirimanPageState extends State<DaftarPengirimanPage> {
     }
   }
 
+  Widget _bangunIsi() {
+    if (_sedangMemuat) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_pesanError != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                _pesanError!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Color(0xFF6B7280)),
+              ),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: () => _muatData(isiAwal: _daftar.isEmpty),
+                child: const Text('Coba Lagi'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    if (_daftar.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Belum ada data pengiriman',
+                style: TextStyle(color: Color(0xFF6B7280)),
+              ),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: _bukaFormulir,
+                child: const Text('Buat Pengiriman Pertama'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    if (_hasilSaring.isEmpty) {
+      return const Center(
+        child: Text(
+          'Tidak ada data pengiriman',
+          style: TextStyle(color: Color(0xFF6B7280)),
+        ),
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: () => _muatData(),
+      child: ListView.builder(
+        itemCount: _hasilSaring.length,
+        itemBuilder: (context, i) {
+          final item = _hasilSaring[i];
+          return KartuPengiriman(
+            pengiriman: item,
+            onTap: () async {
+              final aksi = await Navigator.push<String>(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => DetailPengirimanPage(
+                    pengiriman: item,
+                    repository: _repo,
+                  ),
+                ),
+              );
+              await _muatData();
+              if (aksi == 'HAPUS' && context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      'Pengiriman ${item.resi} berhasil dihapus',
+                    ),
+                  ),
+                );
+              }
+            },
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    const opsi = ['Semua', 'Menunggu Pickup', 'Dalam Perjalanan', 'Diterima'];
+    const opsi = [
+      'Semua',
+      'Menunggu Pickup',
+      'Dalam Perjalanan',
+      'Tiba di Kota Tujuan',
+      'Diterima',
+    ];
 
     return Scaffold(
       appBar: AppBar(
@@ -76,48 +200,6 @@ class _DaftarPengirimanPageState extends State<DaftarPengirimanPage> {
               ),
               onPressed: () => widget.onUbahModeGelap!(!widget.modeGelap),
             ),
-          IconButton(
-            tooltip: 'Pindai Kode Barang',
-            icon: const Icon(Icons.qr_code_scanner),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const PindaiPage()),
-              );
-            },
-          ),
-          IconButton(
-            tooltip: 'Posisi Armada',
-            icon: const Icon(Icons.map_outlined),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => PetaArmadaPage(daftarPengiriman: _daftar),
-                ),
-              );
-            },
-          ),
-          IconButton(
-            tooltip: 'Order Layanan Web',
-            icon: const Icon(Icons.cloud_outlined),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const OrderPage()),
-              );
-            },
-          ),
-          IconButton(
-            tooltip: 'Stok Gudang',
-            icon: const Icon(Icons.inventory_2_outlined),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const StokPage()),
-              );
-            },
-          ),
         ],
       ),
       body: Column(
@@ -149,48 +231,7 @@ class _DaftarPengirimanPageState extends State<DaftarPengirimanPage> {
               ),
             ),
           ),
-          Expanded(
-            child: _hasilSaring.isEmpty
-                ? const Center(
-                    child: Text(
-                      'Tidak ada data pengiriman',
-                      style: TextStyle(color: Color(0xFF6B7280)),
-                    ),
-                  )
-                : ListView.builder(
-                    itemCount: _hasilSaring.length,
-                    itemBuilder: (context, i) {
-                      final item = _hasilSaring[i];
-                      return KartuPengiriman(
-                        pengiriman: item,
-                        onTap: () async {
-                          final aksi = await Navigator.push<String>(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) =>
-                                  DetailPengirimanPage(pengiriman: item),
-                            ),
-                          );
-                          if (aksi == 'HAPUS') {
-                            setState(() {
-                              _daftar.removeWhere((p) => p.resi == item.resi);
-                            });
-                            if (!context.mounted) return;
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  'Pengiriman ${item.resi} berhasil dihapus',
-                                ),
-                              ),
-                            );
-                          } else {
-                            setState(() {});
-                          }
-                        },
-                      );
-                    },
-                  ),
-          ),
+          Expanded(child: _bangunIsi()),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
