@@ -75,6 +75,7 @@ class _DetailPengirimanPageState extends State<DetailPengirimanPage> {
     bool isBold = false,
     bool showDivider = true,
   }) {
+    final skema = Theme.of(context).colorScheme;
     return Column(
       children: [
         Padding(
@@ -85,7 +86,7 @@ class _DetailPengirimanPageState extends State<DetailPengirimanPage> {
             children: [
               Text(
                 label,
-                style: const TextStyle(fontSize: 13, color: Color(0xFF374151)),
+                style: TextStyle(fontSize: 13, color: skema.onSurfaceVariant),
               ),
               const SizedBox(width: 16),
               Expanded(
@@ -95,7 +96,7 @@ class _DetailPengirimanPageState extends State<DetailPengirimanPage> {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: isBold ? FontWeight.bold : FontWeight.w500,
-                    color: Colors.black,
+                    color: skema.onSurface,
                   ),
                 ),
               ),
@@ -103,7 +104,7 @@ class _DetailPengirimanPageState extends State<DetailPengirimanPage> {
           ),
         ),
         if (showDivider)
-          const Divider(height: 1, thickness: 1, color: Color(0xFFF3F4F6)),
+          Divider(height: 1, thickness: 1, color: skema.outlineVariant),
       ],
     );
   }
@@ -112,29 +113,30 @@ class _DetailPengirimanPageState extends State<DetailPengirimanPage> {
     required String title,
     required List<Widget> children,
   }) {
+    final skema = Theme.of(context).colorScheme;
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: skema.surfaceContainerLow,
         borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: Colors.black, width: 1.5),
+        border: Border.all(color: skema.outline, width: 1.5),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: const BoxDecoration(
-              color: Color(0xFFF3F4F6),
+            decoration: BoxDecoration(
+              color: skema.surfaceContainerHighest,
               border: Border(
-                bottom: BorderSide(color: Colors.black, width: 1.5),
+                bottom: BorderSide(color: skema.outline, width: 1.5),
               ),
             ),
             child: Text(
               title,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.bold,
-                color: Color(0xFF374151),
+                color: skema.onSurfaceVariant,
                 letterSpacing: 0.5,
               ),
             ),
@@ -245,12 +247,12 @@ class _DetailPengirimanPageState extends State<DetailPengirimanPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Batal', style: TextStyle(color: Colors.black87)),
+            child: const Text('Batal'),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(4),
               ),
@@ -275,29 +277,31 @@ class _DetailPengirimanPageState extends State<DetailPengirimanPage> {
     final adaKoordinat =
         pengiriman.latitudeDiterima != null &&
         pengiriman.longitudeDiterima != null;
+    final tema = Theme.of(context);
+    final skema = tema.colorScheme;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF9FAFB),
+      backgroundColor: tema.scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: skema.surface,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: true,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.black),
+          icon: Icon(Icons.arrow_back, color: skema.onSurface),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text(
+        title: Text(
           'Detail Pengiriman',
           style: TextStyle(
-            color: Colors.black,
+            color: skema.onSurface,
             fontSize: 18,
             fontWeight: FontWeight.bold,
           ),
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.delete_outline, color: Colors.red),
+            icon: Icon(Icons.delete_outline, color: skema.error),
             tooltip: 'Hapus Pengiriman',
             onPressed: () => _konfirmasiHapus(context),
           ),
@@ -375,17 +379,20 @@ class _DetailPengirimanPageState extends State<DetailPengirimanPage> {
                   const SizedBox(height: 8),
                   Text(
                     pengiriman.namaFotoBukti ?? 'Foto bukti',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: Color(0xFF4B5563),
+                      color: skema.onSurfaceVariant,
                     ),
                   ),
                 ] else
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 12),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
                     child: Text(
                       'Belum ada foto bukti serah terima',
-                      style: TextStyle(color: Color(0xFF6B7280), fontSize: 13),
+                      style: TextStyle(
+                        color: skema.onSurfaceVariant,
+                        fontSize: 13,
+                      ),
                     ),
                   ),
                 const SizedBox(height: 8),
@@ -394,8 +401,8 @@ class _DetailPengirimanPageState extends State<DetailPengirimanPage> {
                     Expanded(
                       child: OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.black,
-                          side: const BorderSide(color: Colors.black),
+                          foregroundColor: skema.onSurface,
+                          side: BorderSide(color: skema.outline),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(4),
                           ),
@@ -409,8 +416,8 @@ class _DetailPengirimanPageState extends State<DetailPengirimanPage> {
                     Expanded(
                       child: OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.black,
-                          side: const BorderSide(color: Colors.black),
+                          foregroundColor: skema.onSurface,
+                          side: BorderSide(color: skema.outline),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(4),
                           ),
@@ -435,8 +442,8 @@ class _DetailPengirimanPageState extends State<DetailPengirimanPage> {
                 height: 48,
                 child: OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.black,
-                    side: const BorderSide(color: Colors.black, width: 1.5),
+                    foregroundColor: skema.onSurface,
+                    side: BorderSide(color: skema.outline, width: 1.5),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(4),
                     ),
@@ -498,26 +505,21 @@ class _DetailPengirimanPageState extends State<DetailPengirimanPage> {
               height: 48,
               child: ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.black,
-                  foregroundColor: Colors.white,
+                  backgroundColor: skema.primary,
+                  foregroundColor: skema.onPrimary,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(4),
                   ),
                   elevation: 0,
                 ),
                 onPressed: () => Navigator.pop(context),
-                icon: const Icon(
-                  Icons.arrow_back,
-                  color: Colors.white,
-                  size: 18,
-                ),
+                icon: const Icon(Icons.arrow_back, size: 18),
                 label: const Text(
                   'KEMBALI KE DAFTAR',
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.bold,
                     letterSpacing: 0.5,
-                    color: Colors.white,
                   ),
                 ),
               ),
@@ -528,25 +530,25 @@ class _DetailPengirimanPageState extends State<DetailPengirimanPage> {
               height: 48,
               child: OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.red,
-                  side: const BorderSide(color: Colors.red, width: 1.5),
+                  foregroundColor: skema.error,
+                  side: BorderSide(color: skema.error, width: 1.5),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(4),
                   ),
                 ),
                 onPressed: () => _konfirmasiHapus(context),
-                icon: const Icon(
+                icon: Icon(
                   Icons.delete_outline,
-                  color: Colors.red,
+                  color: skema.error,
                   size: 18,
                 ),
-                label: const Text(
+                label: Text(
                   'HAPUS PENGIRIMAN',
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.bold,
                     letterSpacing: 0.5,
-                    color: Colors.red,
+                    color: skema.error,
                   ),
                 ),
               ),

@@ -87,6 +87,7 @@ class _DaftarPengirimanPageState extends State<DaftarPengirimanPage> {
   }
 
   Widget _bangunIsi() {
+    final skema = Theme.of(context).colorScheme;
     if (_sedangMemuat) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -100,7 +101,7 @@ class _DaftarPengirimanPageState extends State<DaftarPengirimanPage> {
               Text(
                 _pesanError!,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Color(0xFF6B7280)),
+                style: TextStyle(color: skema.onSurfaceVariant),
               ),
               const SizedBox(height: 12),
               FilledButton(
@@ -119,9 +120,9 @@ class _DaftarPengirimanPageState extends State<DaftarPengirimanPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
+              Text(
                 'Belum ada data pengiriman',
-                style: TextStyle(color: Color(0xFF6B7280)),
+                style: TextStyle(color: skema.onSurfaceVariant),
               ),
               const SizedBox(height: 12),
               FilledButton(
@@ -134,10 +135,10 @@ class _DaftarPengirimanPageState extends State<DaftarPengirimanPage> {
       );
     }
     if (_hasilSaring.isEmpty) {
-      return const Center(
+      return Center(
         child: Text(
           'Tidak ada data pengiriman',
-          style: TextStyle(color: Color(0xFF6B7280)),
+          style: TextStyle(color: skema.onSurfaceVariant),
         ),
       );
     }
@@ -185,6 +186,7 @@ class _DaftarPengirimanPageState extends State<DaftarPengirimanPage> {
       'Tiba di Kota Tujuan',
       'Diterima',
     ];
+    final skema = Theme.of(context).colorScheme;
 
     return Scaffold(
       appBar: AppBar(
@@ -224,9 +226,9 @@ class _DaftarPengirimanPageState extends State<DaftarPengirimanPage> {
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Text(
               'Menampilkan ${_hasilSaring.length} dari ${_daftar.length} data',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
-                color: Color(0xFF4B5563),
+                color: skema.onSurfaceVariant,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -236,8 +238,8 @@ class _DaftarPengirimanPageState extends State<DaftarPengirimanPage> {
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _bukaFormulir,
-        backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
+        backgroundColor: skema.primary,
+        foregroundColor: skema.onPrimary,
         icon: const Icon(Icons.add),
         label: const Text('Pengiriman Baru'),
       ),

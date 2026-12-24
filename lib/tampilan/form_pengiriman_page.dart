@@ -147,9 +147,11 @@ class _FormPengirimanPageState extends State<FormPengirimanPage> {
   @override
   Widget build(BuildContext context) {
     const kota = ['Surabaya', 'Makassar', 'Medan', 'Denpasar', 'Jayapura'];
+    final tema = Theme.of(context);
+    final skema = tema.colorScheme;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF9FAFB),
+      backgroundColor: tema.scaffoldBackgroundColor,
       appBar: AppBar(title: const Text('Pengiriman Baru')),
       body: Form(
         key: _formKey,
@@ -159,12 +161,12 @@ class _FormPengirimanPageState extends State<FormPengirimanPage> {
           children: [
             TextFormField(
               controller: _resiC,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Nomor Resi',
                 hintText: 'SLG-2026-0010',
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
                 filled: true,
-                fillColor: Colors.white,
+                fillColor: skema.surfaceContainerLow,
               ),
               textCapitalization: TextCapitalization.characters,
               validator: _validasiResi,
@@ -172,23 +174,23 @@ class _FormPengirimanPageState extends State<FormPengirimanPage> {
             const SizedBox(height: 12),
             TextFormField(
               controller: _namaBarangC,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Nama Barang',
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
                 filled: true,
-                fillColor: Colors.white,
+                fillColor: skema.surfaceContainerLow,
               ),
               validator: (v) => _wajib(v, 'Nama barang'),
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _beratC,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Berat Barang (kg)',
                 hintText: 'Contoh: 1.5 atau 2',
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
                 filled: true,
-                fillColor: Colors.white,
+                fillColor: skema.surfaceContainerLow,
               ),
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
@@ -201,11 +203,11 @@ class _FormPengirimanPageState extends State<FormPengirimanPage> {
             const SizedBox(height: 12),
             TextFormField(
               controller: _hargaC,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Harga Satuan (Rp)',
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
                 filled: true,
-                fillColor: Colors.white,
+                fillColor: skema.surfaceContainerLow,
               ),
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -214,11 +216,11 @@ class _FormPengirimanPageState extends State<FormPengirimanPage> {
             const SizedBox(height: 12),
             TextFormField(
               controller: _jumlahC,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Jumlah',
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
                 filled: true,
-                fillColor: Colors.white,
+                fillColor: skema.surfaceContainerLow,
               ),
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -227,11 +229,11 @@ class _FormPengirimanPageState extends State<FormPengirimanPage> {
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               initialValue: _kotaTujuan,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Kota Tujuan',
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
                 filled: true,
-                fillColor: Colors.white,
+                fillColor: skema.surfaceContainerLow,
               ),
               items: kota
                   .map((k) => DropdownMenuItem(value: k, child: Text(k)))
@@ -241,12 +243,12 @@ class _FormPengirimanPageState extends State<FormPengirimanPage> {
             const SizedBox(height: 12),
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
-                foregroundColor: Colors.black,
-                backgroundColor: Colors.white,
+                foregroundColor: skema.onSurface,
+                backgroundColor: skema.surfaceContainerLow,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(4),
                 ),
-                side: const BorderSide(color: Color(0xFFD1D5DB)),
+                side: BorderSide(color: skema.outline),
                 padding: const EdgeInsets.symmetric(
                   vertical: 14,
                   horizontal: 16,
@@ -263,8 +265,8 @@ class _FormPengirimanPageState extends State<FormPengirimanPage> {
             const SizedBox(height: 24),
             FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: Colors.black,
-                foregroundColor: Colors.white,
+                backgroundColor: skema.primary,
+                foregroundColor: skema.onPrimary,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(4),
                 ),
