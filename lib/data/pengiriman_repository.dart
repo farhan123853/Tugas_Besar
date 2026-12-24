@@ -7,7 +7,7 @@ import 'data_contoh.dart';
 
 class PengirimanRepository {
   static final PengirimanRepository instance = PengirimanRepository._();
-  PengirimanRepository._({Database? db}) : _db = db;
+  PengirimanRepository._();
 
   /// Konstruktor khusus pengujian (mis. dengan database in-memory).
   PengirimanRepository.denganDatabase(Database db) : _db = db;

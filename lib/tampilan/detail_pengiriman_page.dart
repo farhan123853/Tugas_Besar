@@ -1,17 +1,22 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../data/layanan_lokasi.dart';
 import '../data/pengiriman_repository.dart';
 import '../model/pengiriman.dart';
+import '../widget/kartu_resi_dialog.dart';
+import '../widget/timeline_status.dart';
 
 class DetailPengirimanPage extends StatefulWidget {
   final Pengiriman pengiriman;
   final PengirimanRepository? repository;
+  final LayananLokasi? layananLokasi;
 
   const DetailPengirimanPage({
     super.key,
     required this.pengiriman,
     this.repository,
+    this.layananLokasi,
   });
 
   @override
@@ -19,10 +24,11 @@ class DetailPengirimanPage extends StatefulWidget {
 }
 
 class _DetailPengirimanPageState extends State<DetailPengirimanPage> {
-  final _layananLokasi = LayananLokasi();
   final _picker = ImagePicker();
   bool _sedangBacaLokasi = false;
   bool _sedangMenyimpan = false;
+
+  LayananLokasi get _layananLokasi => widget.layananLokasi ?? LayananLokasi();
 
   PengirimanRepository get _repo =>
       widget.repository ?? PengirimanRepository.instance;
@@ -37,7 +43,7 @@ class _DetailPengirimanPageState extends State<DetailPengirimanPage> {
 
   String? get _statusBerikutnya {
     final idx = _urutanStatus.indexOf(widget.pengiriman.status);
-    if (idx < 0 || idx >= _urutanStatus.length - 2) return null;
+    if (idx < 0 || idx >= _urutanStatus.length - 1) return null;
     return _urutanStatus[idx + 1];
   }
 
@@ -174,8 +180,11 @@ class _DetailPengirimanPageState extends State<DetailPengirimanPage> {
 
   Future<void> _tandaiDiterima() async {
     setState(() => _sedangBacaLokasi = true);
+    String? alasanGagal;
     try {
-      final pos = await _layananLokasi.posisiSekarang();
+      final pos = await _layananLokasi.posisiSekarang().timeout(
+        const Duration(seconds: 4),
+      );
       widget.pengiriman.catatSerahTerima(
         latitude: pos.latitude,
         longitude: pos.longitude,
@@ -191,21 +200,51 @@ class _DetailPengirimanPageState extends State<DetailPengirimanPage> {
           ),
         ),
       );
+    } on TimeoutException {
+      alasanGagal =
+          'Pembacaan lokasi GPS melebihi batas waktu (timeout). '
+          'Browser atau perangkat mungkin tidak merespons permintaan lokasi.';
     } on LokasiDitolak catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(e.pesan)));
+      alasanGagal = e.pesan;
     } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal membaca lokasi: $e')));
+      alasanGagal = 'Gagal membaca lokasi: $e';
     } finally {
       if (mounted) {
         setState(() => _sedangBacaLokasi = false);
       }
     }
+
+    if (alasanGagal != null && mounted) {
+      await _konfirmasiDiterimaTanpaLokasi(alasanGagal);
+    }
+  }
+
+  Future<void> _konfirmasiDiterimaTanpaLokasi(String alasan) async {
+    final lanjut = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text(
+          'Lokasi GPS Tidak Tersedia',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+        content: Text(
+          '$alasan\n\nTetap tandai pengiriman ini sebagai Diterima tanpa koordinat GPS?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Tandai Diterima'),
+          ),
+        ],
+      ),
+    );
+
+    if (lanjut != true || !mounted) return;
+    await _majukanStatus('Diterima');
   }
 
   Future<void> _ambilFoto(ImageSource sumber) async {
@@ -231,6 +270,13 @@ class _DetailPengirimanPageState extends State<DetailPengirimanPage> {
         context,
       ).showSnackBar(SnackBar(content: Text('Gagal mengambil foto: $e')));
     }
+  }
+
+  Future<void> _bukaKartuResi() async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => KartuResiDialog(pengiriman: widget.pengiriman),
+    );
   }
 
   Future<void> _konfirmasiHapus(BuildContext context) async {
@@ -301,6 +347,11 @@ class _DetailPengirimanPageState extends State<DetailPengirimanPage> {
         ),
         actions: [
           IconButton(
+            icon: Icon(Icons.qr_code_2, color: skema.onSurface),
+            tooltip: 'Kartu Resi',
+            onPressed: _bukaKartuResi,
+          ),
+          IconButton(
             icon: Icon(Icons.delete_outline, color: skema.error),
             tooltip: 'Hapus Pengiriman',
             onPressed: () => _konfirmasiHapus(context),
@@ -329,6 +380,16 @@ class _DetailPengirimanPageState extends State<DetailPengirimanPage> {
                         '${pengiriman.longitudeDiterima!.toStringAsFixed(6)}',
                     showDivider: false,
                   ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            _buildSectionCard(
+              title: 'PROGRES STATUS PENGIRIMAN',
+              children: [
+                TimelineStatusPengiriman(
+                  statusSaatIni: pengiriman.status,
+                  riwayatWaktuStatus: pengiriman.riwayatWaktuStatus,
+                ),
               ],
             ),
             const SizedBox(height: 16),
@@ -469,7 +530,7 @@ class _DetailPengirimanPageState extends State<DetailPengirimanPage> {
               ],
             ),
             const SizedBox(height: 24),
-            if (_statusBerikutnya != null) ...[
+            if (_statusBerikutnya != null && _statusBerikutnya != 'Diterima') ...[
               SizedBox(
                 width: double.infinity,
                 height: 48,
@@ -497,7 +558,7 @@ class _DetailPengirimanPageState extends State<DetailPengirimanPage> {
               ),
               const SizedBox(height: 12),
             ],
-            if (pengiriman.status != 'Diterima') ...[
+            if (_statusBerikutnya == 'Diterima') ...[
               SizedBox(
                 width: double.infinity,
                 height: 48,
@@ -533,6 +594,30 @@ class _DetailPengirimanPageState extends State<DetailPengirimanPage> {
               ),
               const SizedBox(height: 12),
             ],
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: skema.primary,
+                  side: BorderSide(color: skema.primary, width: 1.5),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                onPressed: _bukaKartuResi,
+                icon: const Icon(Icons.qr_code_2, size: 18),
+                label: const Text(
+                  'KARTU RESI',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,
               height: 48,
