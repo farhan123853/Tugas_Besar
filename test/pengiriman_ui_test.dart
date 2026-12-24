@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:sembast/sembast_memory.dart';
+import 'package:silog_app/data/layanan_lokasi.dart';
 import 'package:silog_app/data/pengiriman_repository.dart';
 import 'package:silog_app/model/barang.dart';
 import 'package:silog_app/model/gudang.dart';
@@ -16,6 +18,13 @@ class _RepoGagal extends PengirimanRepository {
   @override
   Future<void> isiDataAwalJikaKosong() async {
     throw Exception('Koneksi database gagal');
+  }
+}
+
+class _LokasiGagal extends LayananLokasi {
+  @override
+  Future<Position> posisiSekarang() async {
+    throw LokasiDitolak('Izin lokasi ditolak di browser.');
   }
 }
 
@@ -324,11 +333,201 @@ void main() {
     );
 
     await tester.ensureVisible(find.text('UBAH KE DALAM PERJALANAN'));
+    expect(find.text('TANDAI DITERIMA & CATAT LOKASI'), findsNothing);
     await tester.tap(find.text('UBAH KE DALAM PERJALANAN'));
     await _tungguDanPompa(tester);
 
-    final hasil = await tester.runAsync(() => repo.ambilSemua());
+    var hasil = await tester.runAsync(() => repo.ambilSemua());
     expect(hasil, isNotNull);
     expect(hasil!.first.status, 'Dalam Perjalanan');
+
+    await tester.ensureVisible(find.text('UBAH KE TIBA DI KOTA TUJUAN'));
+    expect(find.text('TANDAI DITERIMA & CATAT LOKASI'), findsNothing);
+    await tester.tap(find.text('UBAH KE TIBA DI KOTA TUJUAN'));
+    await _tungguDanPompa(tester);
+
+    hasil = await tester.runAsync(() => repo.ambilSemua());
+    expect(hasil!.first.status, 'Tiba di Kota Tujuan');
+    expect(find.text('TANDAI DITERIMA & CATAT LOKASI'), findsOneWidget);
   });
+
+  testWidgets(
+    'DaftarPengirimanPage menyaring berdasarkan pencarian dan ChoiceChip status',
+    (tester) async {
+      final p1 = Pengiriman(
+        resi: 'SLG-2026-1001',
+        asal: Gudang(kode: 'GD-BDG', nama: 'Gudang Bandung', kota: 'Bandung'),
+        kotaTujuan: 'Surabaya',
+        barang: Barang(kode: 'B-1', nama: 'Laptop Pro', hargaSatuan: 5000000),
+        jumlah: 1,
+        tanggalKirim: DateTime(2026, 10, 1),
+        pelanggan: Pelanggan(
+          kode: 'PLG-1',
+          nama: 'Andi Wijaya',
+          telepon: '081234567890',
+          alamat: 'Jl. Merdeka No. 1',
+        ),
+        status: 'Tiba di Kota Tujuan',
+      );
+      final p2 = Pengiriman(
+        resi: 'SLG-2026-1002',
+        asal: Gudang(kode: 'GD-BDG', nama: 'Gudang Bandung', kota: 'Bandung'),
+        kotaTujuan: 'Medan',
+        barang: Barang(kode: 'B-2', nama: 'Printer Laser', hargaSatuan: 2000000),
+        jumlah: 1,
+        tanggalKirim: DateTime(2026, 10, 2),
+        pelanggan: Pelanggan(
+          kode: 'PLG-2',
+          nama: 'Rina Kusuma',
+          telepon: '089876543210',
+          alamat: 'Jl. Asia Afrika No. 2',
+        ),
+        status: 'Dalam Perjalanan',
+      );
+
+      await tester.runAsync(() async {
+        await repo.simpan(p1);
+        await repo.simpan(p2);
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(home: DaftarPengirimanPage(repository: repo)),
+      );
+      await _tungguDanPompa(tester);
+
+      expect(find.text('SLG-2026-1001'), findsOneWidget);
+      expect(find.text('SLG-2026-1002'), findsOneWidget);
+
+      // Cari berdasarkan nama barang
+      await tester.enterText(find.byType(TextField), 'Laptop');
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('SLG-2026-1001'), findsOneWidget);
+      expect(find.text('SLG-2026-1002'), findsNothing);
+
+      // Cari berdasarkan nama penerima
+      await tester.enterText(find.byType(TextField), 'Rina');
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('SLG-2026-1001'), findsNothing);
+      expect(find.text('SLG-2026-1002'), findsOneWidget);
+
+      // Hapus pencarian, lalu filter ChoiceChip 'Tiba di Kota Tujuan'
+      await tester.enterText(find.byType(TextField), '');
+      await tester.pump(const Duration(milliseconds: 100));
+      final chipTiba = find.widgetWithText(ChoiceChip, 'Tiba di Kota Tujuan');
+      await tester.ensureVisible(chipTiba);
+      await tester.tap(chipTiba);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('SLG-2026-1001'), findsOneWidget);
+      expect(find.text('SLG-2026-1002'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'DetailPengirimanPage tetap bisa menandai Diterima saat lokasi GPS gagal',
+    (tester) async {
+      final item = Pengiriman(
+        resi: 'SLG-2026-2001',
+        asal: Gudang(kode: 'GD-BDG', nama: 'Gudang Bandung', kota: 'Bandung'),
+        kotaTujuan: 'Surabaya',
+        barang: Barang(kode: 'B-1', nama: 'Paket Uji', hargaSatuan: 150000),
+        jumlah: 2,
+        tanggalKirim: DateTime(2026, 10, 5),
+        status: 'Tiba di Kota Tujuan',
+      );
+      await tester.runAsync(() => repo.simpan(item));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DetailPengirimanPage(
+            pengiriman: item,
+            repository: repo,
+            layananLokasi: _LokasiGagal(),
+          ),
+        ),
+      );
+      await _tungguDanPompa(tester);
+
+      final tombolDiterima = find.text('TANDAI DITERIMA & CATAT LOKASI');
+      await tester.ensureVisible(tombolDiterima);
+      await tester.tap(tombolDiterima);
+      await _tungguDanPompa(tester);
+
+      expect(find.text('Lokasi GPS Tidak Tersedia'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Tandai Diterima'));
+      await _tungguDanPompa(tester);
+
+      expect(item.status, 'Diterima');
+      final tersimpan = await tester.runAsync(() => repo.ambilSemua());
+      expect(tersimpan!.first.status, 'Diterima');
+    },
+  );
+
+  testWidgets(
+    'DetailPengirimanPage menampilkan TimelineStatusPengiriman dan KartuResiDialog',
+    (tester) async {
+      final item = Pengiriman(
+        resi: 'SLG-2026-3001',
+        asal: Gudang(
+          kode: 'GD-BDG',
+          nama: 'Gudang Utama Bandung',
+          kota: 'Bandung',
+        ),
+        kotaTujuan: 'Makassar',
+        barang: Barang(kode: 'B-9', nama: 'Sepatu Lari', hargaSatuan: 450000),
+        jumlah: 2,
+        tanggalKirim: DateTime(2026, 10, 6, 9, 30),
+        pelanggan: Pelanggan(
+          kode: 'PLG-9',
+          nama: 'Siti Aminah',
+          telepon: '081234567899',
+          alamat: 'Jl. Pettarani No. 12, Makassar',
+        ),
+        status: 'Dalam Perjalanan',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DetailPengirimanPage(pengiriman: item, repository: repo),
+        ),
+      );
+      await _tungguDanPompa(tester);
+
+      // Timeline 4 tahap tampil dengan indikator Aktif pada status saat ini
+      expect(find.text('PROGRES STATUS PENGIRIMAN'), findsOneWidget);
+      expect(find.text('Menunggu Pickup'), findsOneWidget);
+      expect(find.text('Tiba di Kota Tujuan'), findsOneWidget);
+      expect(find.text('Diterima'), findsOneWidget);
+      expect(find.text('Aktif'), findsOneWidget);
+
+      // Buka Kartu Resi Dialog
+      final tombolKartuResi = find.text('KARTU RESI');
+      await tester.ensureVisible(tombolKartuResi);
+      await tester.tap(tombolKartuResi);
+      await _tungguDanPompa(tester);
+
+      expect(find.text('KARTU RESI DIGITAL'), findsOneWidget);
+      expect(find.text('SLG-2026-3001;Sepatu Lari'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(Dialog),
+          matching: find.text('Gudang Utama Bandung'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Bandung → Makassar'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(Dialog),
+          matching: find.text('Rp900.000'),
+        ),
+        findsOneWidget,
+      );
+
+      final tombolTutup = find.widgetWithText(FilledButton, 'Tutup');
+      await tester.ensureVisible(tombolTutup);
+      await tester.tap(tombolTutup);
+      await _tungguDanPompa(tester);
+      expect(find.text('KARTU RESI DIGITAL'), findsNothing);
+    },
+  );
 }
