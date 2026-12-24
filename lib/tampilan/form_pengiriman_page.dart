@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../data/data_contoh.dart';
 import '../data/pengiriman_repository.dart';
 import '../model/barang.dart';
+import '../model/pelanggan.dart';
 import '../model/pengiriman.dart';
 
 class FormPengirimanPage extends StatefulWidget {
@@ -26,6 +27,9 @@ class _FormPengirimanPageState extends State<FormPengirimanPage> {
   final _beratC = TextEditingController();
   final _hargaC = TextEditingController();
   final _jumlahC = TextEditingController();
+  final _namaPenerimaC = TextEditingController();
+  final _teleponC = TextEditingController();
+  final _alamatC = TextEditingController();
   String _kotaTujuan = 'Surabaya';
   DateTime _tanggalKirim = DateTime.now();
   bool _sedangMenyimpan = false;
@@ -40,6 +44,9 @@ class _FormPengirimanPageState extends State<FormPengirimanPage> {
     _beratC.dispose();
     _hargaC.dispose();
     _jumlahC.dispose();
+    _namaPenerimaC.dispose();
+    _teleponC.dispose();
+    _alamatC.dispose();
     super.dispose();
   }
 
@@ -81,6 +88,19 @@ class _FormPengirimanPageState extends State<FormPengirimanPage> {
     final angka = double.tryParse(v!.trim());
     if (angka == null) return '$label harus berupa angka';
     if (angka < min) return '$label minimal $min';
+    return null;
+  }
+
+  String? _validasiTelepon(String? v) {
+    final dasar = _wajib(v, 'Nomor telepon');
+    if (dasar != null) return dasar;
+    final bersih = v!.trim();
+    if (!RegExp(r'^\d+$').hasMatch(bersih)) {
+      return 'Nomor telepon hanya boleh berisi angka';
+    }
+    if (bersih.length < 10) {
+      return 'Nomor telepon minimal 10 digit angka';
+    }
     return null;
   }
 
@@ -129,6 +149,12 @@ class _FormPengirimanPageState extends State<FormPengirimanPage> {
         ),
         jumlah: int.parse(_jumlahC.text.trim()),
         tanggalKirim: _tanggalKirim,
+        pelanggan: Pelanggan(
+          kode: 'PLG-${DateTime.now().millisecondsSinceEpoch % 10000}',
+          nama: _namaPenerimaC.text.trim(),
+          telepon: _teleponC.text.trim(),
+          alamat: _alamatC.text.trim(),
+        ),
         status: 'Menunggu Pickup',
       );
 
@@ -239,6 +265,43 @@ class _FormPengirimanPageState extends State<FormPengirimanPage> {
                   .map((k) => DropdownMenuItem(value: k, child: Text(k)))
                   .toList(),
               onChanged: (v) => setState(() => _kotaTujuan = v!),
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _namaPenerimaC,
+              decoration: InputDecoration(
+                labelText: 'Nama Penerima',
+                border: const OutlineInputBorder(),
+                filled: true,
+                fillColor: skema.surfaceContainerLow,
+              ),
+              validator: (v) => _wajib(v, 'Nama penerima'),
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _teleponC,
+              decoration: InputDecoration(
+                labelText: 'Nomor Telepon',
+                hintText: 'Contoh: 081234567890',
+                border: const OutlineInputBorder(),
+                filled: true,
+                fillColor: skema.surfaceContainerLow,
+              ),
+              keyboardType: TextInputType.phone,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              validator: _validasiTelepon,
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _alamatC,
+              maxLines: 2,
+              decoration: InputDecoration(
+                labelText: 'Alamat Lengkap',
+                border: const OutlineInputBorder(),
+                filled: true,
+                fillColor: skema.surfaceContainerLow,
+              ),
+              validator: (v) => _wajib(v, 'Alamat lengkap'),
             ),
             const SizedBox(height: 12),
             OutlinedButton.icon(

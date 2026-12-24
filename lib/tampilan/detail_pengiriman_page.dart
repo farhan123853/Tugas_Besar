@@ -363,6 +363,39 @@ class _DetailPengirimanPageState extends State<DetailPengirimanPage> {
             ),
             const SizedBox(height: 16),
             _buildSectionCard(
+              title: 'DATA PENERIMA',
+              children: [
+                if (pengiriman.pelanggan != null) ...[
+                  _baris(
+                    'Nama Penerima:',
+                    pengiriman.pelanggan!.nama,
+                    isBold: true,
+                  ),
+                  _baris('Nomor Telepon:', pengiriman.pelanggan!.telepon),
+                  _baris(
+                    'Ringkasan Alamat:',
+                    pengiriman.pelanggan!.alamatRingkas(),
+                  ),
+                  _baris(
+                    'Alamat Lengkap:',
+                    pengiriman.pelanggan!.alamat,
+                    showDivider: false,
+                  ),
+                ] else
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Text(
+                      'Data penerima belum tersedia',
+                      style: TextStyle(
+                        color: skema.onSurfaceVariant,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            _buildSectionCard(
               title: 'BUKTI SERAH TERIMA',
               children: [
                 if (pengiriman.fotoBuktiBytes != null) ...[

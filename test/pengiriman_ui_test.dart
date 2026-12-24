@@ -4,6 +4,7 @@ import 'package:sembast/sembast_memory.dart';
 import 'package:silog_app/data/pengiriman_repository.dart';
 import 'package:silog_app/model/barang.dart';
 import 'package:silog_app/model/gudang.dart';
+import 'package:silog_app/model/pelanggan.dart';
 import 'package:silog_app/model/pengiriman.dart';
 import 'package:silog_app/tampilan/daftar_pengiriman_page.dart';
 import 'package:silog_app/tampilan/detail_pengiriman_page.dart';
@@ -153,9 +154,38 @@ void main() {
       find.widgetWithText(TextFormField, 'Jumlah'),
       '2',
     );
+    await tester.scrollUntilVisible(
+      find.widgetWithText(TextFormField, 'Nama Penerima'),
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Nama Penerima'),
+      'Siti Aminah',
+    );
+    await tester.scrollUntilVisible(
+      find.widgetWithText(TextFormField, 'Nomor Telepon'),
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Nomor Telepon'),
+      '081234567890',
+    );
+    await tester.scrollUntilVisible(
+      find.widgetWithText(TextFormField, 'Alamat Lengkap'),
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Alamat Lengkap'),
+      'Jl. Diponegoro No. 45, Surabaya',
+    );
 
-    await tester.ensureVisible(
+    await tester.scrollUntilVisible(
       find.widgetWithText(FilledButton, 'Simpan Pengiriman'),
+      150,
+      scrollable: find.byType(Scrollable).first,
     );
     await tester.tap(find.widgetWithText(FilledButton, 'Simpan Pengiriman'));
     await _tungguDanPompa(tester);
@@ -165,7 +195,113 @@ void main() {
     expect(tersimpan!.length, 1);
     expect(tersimpan.first.resi, 'SLG-2026-0099');
     expect(tersimpan.first.barang.nama, 'Monitor 24 Inch');
+    expect(tersimpan.first.pelanggan?.nama, 'Siti Aminah');
+    expect(tersimpan.first.pelanggan?.telepon, '081234567890');
+    expect(
+      tersimpan.first.pelanggan?.alamat,
+      'Jl. Diponegoro No. 45, Surabaya',
+    );
   });
+
+  testWidgets(
+    'FormPengirimanPage memvalidasi field penerima wajib dan nomor telepon minimal 10 digit',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: FormPengirimanPage(daftarResiAda: const [], repository: repo),
+        ),
+      );
+
+      await tester.scrollUntilVisible(
+        find.widgetWithText(FilledButton, 'Simpan Pengiriman'),
+        150,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Simpan Pengiriman'));
+      await tester.pump(const Duration(milliseconds: 200));
+
+      await tester.scrollUntilVisible(
+        find.text('Nama penerima wajib diisi'),
+        -150,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Nama penerima wajib diisi'), findsOneWidget);
+      expect(find.text('Nomor telepon wajib diisi'), findsOneWidget);
+      expect(find.text('Alamat lengkap wajib diisi'), findsOneWidget);
+
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Nomor Telepon'),
+        '08123',
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('Nomor telepon minimal 10 digit angka'), findsOneWidget);
+
+      final tersimpan = await tester.runAsync(() => repo.ambilSemua());
+      expect(tersimpan, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'DetailPengirimanPage menampilkan kartu penerima dan aman untuk data lama tanpa pelanggan',
+    (tester) async {
+      const alamatPanjang =
+          'Jl. Soekarno Hatta No. 999 Blok C2, Kecamatan Buah Batu, Bandung';
+      final denganPelanggan = Pengiriman(
+        resi: 'SLG-2026-0055',
+        asal: Gudang(kode: 'GD-BDG', nama: 'Gudang Utama Bandung', kota: 'Bandung'),
+        kotaTujuan: 'Surabaya',
+        barang: Barang(kode: 'B-01', nama: 'Kardus', hargaSatuan: 100000),
+        jumlah: 1,
+        tanggalKirim: DateTime(2026, 9, 10),
+        pelanggan: Pelanggan(
+          kode: 'PLG-1',
+          nama: 'Budi Santoso',
+          telepon: '081234567890',
+          alamat: alamatPanjang,
+        ),
+        status: 'Menunggu Pickup',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DetailPengirimanPage(
+            pengiriman: denganPelanggan,
+            repository: repo,
+          ),
+        ),
+      );
+
+      expect(find.text('DATA PENERIMA'), findsOneWidget);
+      expect(find.text('Budi Santoso'), findsOneWidget);
+      expect(find.text('081234567890'), findsOneWidget);
+      expect(
+        find.text('${alamatPanjang.substring(0, 37)}...'),
+        findsOneWidget,
+      );
+
+      final tanpaPelanggan = Pengiriman(
+        resi: 'SLG-2026-0056',
+        asal: Gudang(kode: 'GD-BDG', nama: 'Gudang Utama Bandung', kota: 'Bandung'),
+        kotaTujuan: 'Surabaya',
+        barang: Barang(kode: 'B-01', nama: 'Kardus', hargaSatuan: 100000),
+        jumlah: 1,
+        tanggalKirim: DateTime(2026, 9, 10),
+        status: 'Menunggu Pickup',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DetailPengirimanPage(
+            pengiriman: tanpaPelanggan,
+            repository: repo,
+          ),
+        ),
+      );
+
+      expect(find.text('DATA PENERIMA'), findsOneWidget);
+      expect(find.text('Data penerima belum tersedia'), findsOneWidget);
+    },
+  );
 
   testWidgets('DetailPengirimanPage menyimpan perubahan status ke repository', (
     tester,
