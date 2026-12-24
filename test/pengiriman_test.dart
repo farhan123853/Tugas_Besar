@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sembast/sembast_memory.dart';
+import 'package:silog_app/data/pengiriman_repository.dart';
 import 'package:silog_app/model/barang.dart';
 import 'package:silog_app/model/gudang.dart';
 import 'package:silog_app/model/pelanggan.dart';
@@ -182,6 +184,74 @@ void main() {
         throwsA(isA<StateError>()),
       );
       expect(pengiriman.status, 'Dalam Perjalanan');
+    });
+  });
+
+  group('PengirimanRepository (in-memory)', () {
+    late Database db;
+    late PengirimanRepository repo;
+
+    setUp(() async {
+      db = await databaseFactoryMemory.openDatabase(
+        'test_pengiriman_${DateTime.now().microsecondsSinceEpoch}.db',
+      );
+      repo = PengirimanRepository.denganDatabase(db);
+    });
+
+    tearDown(() async {
+      await db.close();
+    });
+
+    test('isiDataAwalJikaKosong mengisi 3 data contoh dan tidak menggandakan', () async {
+      await repo.isiDataAwalJikaKosong();
+      var daftar = await repo.ambilSemua();
+      expect(daftar.length, 3);
+
+      await repo.isiDataAwalJikaKosong();
+      daftar = await repo.ambilSemua();
+      expect(daftar.length, 3);
+    });
+
+    test('simpan, ambilSemua, perbarui, dan hapus bekerja dengan benar', () async {
+      final awal = Pengiriman(
+        resi: 'SLG-2026-9001',
+        asal: buatGudang(),
+        kotaTujuan: 'Denpasar',
+        barang: buatBarang(),
+        jumlah: 4,
+        tanggalKirim: DateTime(2026, 12, 24, 12, 0),
+        pelanggan: buatPelanggan(),
+        kodeModa: 'UDARA',
+        ongkosKirim: 750000,
+      );
+
+      await repo.simpan(awal);
+      var daftar = await repo.ambilSemua();
+      expect(daftar.length, 1);
+      expect(daftar.first.resi, 'SLG-2026-9001');
+      expect(daftar.first.kodeModa, 'UDARA');
+      expect(daftar.first.ongkosKirim, 750000);
+
+      awal.ubahStatus('Menunggu Pickup');
+      await repo.perbarui(awal);
+      daftar = await repo.ambilSemua();
+      expect(daftar.first.status, 'Menunggu Pickup');
+
+      await repo.hapus('SLG-2026-9001');
+      daftar = await repo.ambilSemua();
+      expect(daftar, isEmpty);
+    });
+
+    test('store pengiriman aman berdampingan dengan store stok di db yang sama', () async {
+      final stokStore = intMapStoreFactory.store('stok');
+      await stokStore.add(db, {'kodeBarang': 'B-1', 'jumlah': 5});
+
+      await repo.isiDataAwalJikaKosong();
+      final daftarPengiriman = await repo.ambilSemua();
+      final jumlahStok = await stokStore.count(db);
+
+      expect(daftarPengiriman.length, 3);
+      expect(jumlahStok, 1);
     });
   });
 }
